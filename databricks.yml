@@ -1,0 +1,74 @@
+# Databricks Asset Bundle - one job definition, deployed to three environments.
+# Used with the Databricks CLI:
+#   databricks bundle validate -t sit
+#   databricks bundle deploy   -t sit
+#   databricks bundle run      -t sit stock_health_daily
+
+bundle:
+  name: stock_health_practice
+
+variables:
+  target_schema:
+    description: Schema this environment writes to
+  alert_email:
+    description: Who gets an email when the job fails
+    default: your.email@example.com
+
+resources:
+  jobs:
+    stock_health_daily:
+      name: stock_health_daily_${bundle.target}
+      email_notifications:
+        on_failure:
+          - ${var.alert_email}
+      tasks:
+        - task_key: load_dim_product
+          notebook_task:
+            notebook_path: ./notebooks/01_load_dim_product.py
+            base_parameters:
+              target_schema: ${var.target_schema}
+
+        - task_key: load_fact_stock_daily
+          depends_on:
+            - task_key: load_dim_product
+          notebook_task:
+            notebook_path: ./notebooks/02_load_fact_stock_daily.py
+            base_parameters:
+              target_schema: ${var.target_schema}
+
+        - task_key: quality_checks
+          depends_on:
+            - task_key: load_fact_stock_daily
+          notebook_task:
+            notebook_path: ./notebooks/03_quality_checks.py
+            base_parameters:
+              target_schema: ${var.target_schema}
+
+        - task_key: build_product_stock_health
+          depends_on:
+            - task_key: quality_checks
+          notebook_task:
+            notebook_path: ./notebooks/04_build_product_stock_health.py
+            base_parameters:
+              target_schema: ${var.target_schema}
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://YOUR-WORKSPACE-URL
+    variables:
+      target_schema: practice_dev
+
+  sit:
+    workspace:
+      host: https://YOUR-WORKSPACE-URL
+    variables:
+      target_schema: practice_sit
+
+  prod:
+    workspace:
+      host: https://YOUR-WORKSPACE-URL
+    variables:
+      target_schema: practice_prod

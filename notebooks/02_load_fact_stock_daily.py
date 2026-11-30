@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %md
 # MAGIC # 02 - Load fact_stock_daily (INCREMENTAL)
 # MAGIC **Grain:** one row per product_id, store_id, stock_date.
@@ -17,7 +21,9 @@ allowed_schemas = ["practice_dev", "practice_sit", "practice_prod"]
 if target_schema not in allowed_schemas:
     raise ValueError(f"target_schema must be one of {allowed_schemas}, got '{target_schema}'")
 
-spark.sql(f"USE SCHEMA workspace.{target_schema}")
+# Set catalog and schema separately (serverless rejects the two-part USE SCHEMA)
+spark.sql("USE CATALOG workspace")
+spark.sql(f"USE SCHEMA {target_schema}")
 print(f"Running in workspace.{target_schema}")
 
 # COMMAND ----------
